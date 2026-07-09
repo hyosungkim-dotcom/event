@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>당첨자 추첨기</title>
+<style>
+  :root{
+    --bg:#10141f;
+    --panel:#1a2030;
+    --panel2:#212a3f;
+    --line:#2e3a55;
+    --mint:#00c4b3;
+    --mint-soft:rgba(0,196,179,.14);
+    --gold:#ffcf5c;
+    --gold-soft:rgba(255,207,92,.12);
+    --silver:#c3cde0;
+    --bronze:#e8a06a;
+    --text:#e8edf6;
+    --muted:#8b96ad;
+    --danger:#ff6b6b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:'Pretendard','Apple SD Gothic Neo','Noto Sans KR',sans-serif;
+    background:var(--bg);color:var(--text);min-height:100vh;
+    display:flex;flex-direction:column;align-items:center;padding:40px 20px 80px;
+  }
+  h1{font-size:26px;font-weight:800;letter-spacing:-.5px;margin-bottom:6px}
+  h1 .dot{color:var(--mint)}
+  .sub{color:var(--muted);font-size:14px;margin-bottom:32px}
+  .wrap{width:100%;max-width:1000px;display:grid;grid-template-columns:380px 1fr;gap:20px}
+  @media(max-width:820px){.wrap{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px}
+  label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:8px}
+  textarea{
+    width:100%;height:300px;background:var(--panel2);border:1px solid var(--line);
+    border-radius:10px;color:var(--text);padding:14px;font-size:14px;line-height:1.7;
+    resize:vertical;outline:none;font-family:inherit;
+  }
+  textarea:focus{border-color:var(--mint)}
+  .count{font-size:12px;color:var(--muted);margin-top:8px}
+  .count b{color:var(--mint);font-weight:700}
+  .check{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none;margin-top:14px}
+  .check input{accent-color:var(--mint);width:16px;height:16px;cursor:pointer}
+  .btn{
+    width:100%;margin-top:20px;padding:16px;border:none;border-radius:12px;
+    background:var(--mint);color:#04211e;font-size:17px;font-weight:800;cursor:pointer;
+    letter-spacing:-.3px;transition:transform .1s,opacity .2s;
+  }
+  .btn:hover{transform:translateY(-1px)}
+  .btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--muted);font-weight:600;font-size:14px;padding:12px;margin-top:10px}
+  .btn.ghost:hover{border-color:var(--mint);color:var(--mint)}
+  /* 경품 안내 */
+  .prizes{margin-top:18px;display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--muted);line-height:1.5}
+  .prizes b{color:var(--text)}
+  /* stage */
+  .stage{
+    min-height:110px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+    background:var(--panel2);border:1px solid var(--line);border-radius:12px;
+    overflow:hidden;text-align:center;padding:12px;
+  }
+  .stage .tier-label{font-size:13px;font-weight:700;color:var(--gold);letter-spacing:.5px}
+  .stage .name{font-size:30px;font-weight:800;letter-spacing:-.5px}
+  .stage.rolling .name{color:var(--mint)}
+  .stage.idle .name{color:var(--muted);font-size:15px;font-weight:500}
+  /* 등수 그룹 */
+  .tier-group{margin-top:20px}
+  .tier-head{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+  .tier-badge{font-size:15px;font-weight:800}
+  .tier-badge.t1{color:var(--gold)}.tier-badge.t2{color:var(--silver)}
+  .tier-badge.t3{color:var(--bronze)}.tier-badge.t4{color:var(--mint)}
+  .tier-prize{font-size:12px;color:var(--muted)}
+  .winners{display:flex;flex-direction:column;gap:6px}
+  .winner{
+    display:flex;align-items:center;gap:10px;background:var(--mint-soft);
+    border:1px solid rgba(0,196,179,.35);border-radius:10px;padding:10px 14px;
+    font-size:15px;font-weight:700;animation:pop .35s ease;
+  }
+  .winner.t1{background:var(--gold-soft);border-color:rgba(255,207,92,.4)}
+  .winner .rank{
+    min-width:26px;height:26px;border-radius:50%;background:var(--mint);color:#04211e;
+    display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex-shrink:0;
+  }
+  .winner.t1 .rank{background:var(--gold)}
+  .winner .nm{flex:1}
+  .redraw{
+    background:transparent;border:1px solid var(--line);color:var(--muted);
+    border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer;font-weight:600;flex-shrink:0;
+  }
+  .redraw:hover{border-color:var(--danger);color:var(--danger)}
+  @keyframes pop{0%{transform:scale(.9);opacity:0}100%{transform:scale(1);opacity:1}}
+  .err{color:var(--danger);font-size:13px;margin-top:10px;display:none}
+  .confetti{position:fixed;top:-10px;pointer-events:none;z-index:99;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(105vh) rotate(720deg);opacity:.8}}
+  .copied{color:var(--mint)!important;border-color:var(--mint)!important}
+</style>
+</head>
+<body>
+<h1>당첨자 추첨기<span class="dot">.</span></h1>
+<p class="sub">명단을 붙여넣고 추첨 버튼을 누르면 1등부터 4등까지 순서대로 추첨합니다. (총 15명, 중복 당첨 없음)</p>
+
+<div class="wrap">
+  <div class="card">
+    <label>참가자 이메일 명단 (한 줄에 하나)</label>
+    <textarea id="names" placeholder="maker1@example.com&#10;hello@brand.co.kr&#10;wadiz_fan@gmail.com&#10;..."></textarea>
+    <div class="count">총 <b id="total">0</b>명 <span id="dupInfo"></span></div>
+    <label class="check"><input type="checkbox" id="dedupe" checked> 중복 이름 제거</label>
+    <div class="prizes">
+      <div><b>🥇 1등 (1명)</b> — 무상 비즈머니 50만원 + 메인콘텐츠 1구좌 + 멀티콘텐츠 1구좌</div>
+      <div><b>🥈 2등 (1명)</b> — 무상 비즈머니 20만원 + 메인콘텐츠 1구좌 + 멀티콘텐츠 1구좌</div>
+      <div><b>🥉 3등 (3명)</b> — 무상 비즈머니 10만원 + 멀티콘텐츠 1구좌</div>
+      <div><b>🎁 4등 (10명)</b> — 무상 비즈머니 10만원</div>
+    </div>
+    <button class="btn" id="drawBtn">🎉 전체 추첨 시작</button>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="card">
+    <label>추첨 결과</label>
+    <div class="stage idle" id="stage"><span class="name">아직 추첨 전입니다</span></div>
+    <div id="results"></div>
+    <button class="btn ghost" id="copyBtn" style="display:none">결과 복사</button>
+    <button class="btn ghost" id="resetBtn" style="display:none">전체 다시 추첨</button>
+  </div>
+</div>
+
+<script>
+const TIERS=[
+  {key:'t1',emoji:'🥇',name:'1등',count:1,prize:'무상 비즈머니 50만원 + 메인콘텐츠 1구좌 + 멀티콘텐츠 1구좌',roll:2200},
+  {key:'t2',emoji:'🥈',name:'2등',count:1,prize:'무상 비즈머니 20만원 + 메인콘텐츠 1구좌 + 멀티콘텐츠 1구좌',roll:1800},
+  {key:'t3',emoji:'🥉',name:'3등',count:3,prize:'무상 비즈머니 10만원 + 멀티콘텐츠 1구좌',roll:1200},
+  {key:'t4',emoji:'🎁',name:'4등',count:10,prize:'무상 비즈머니 10만원',roll:700},
+];
+const TOTAL_WINNERS=TIERS.reduce((s,t)=>s+t.count,0);
+const $=id=>document.getElementById(id);
+const names=$('names');
+let results={};   // {t1:[...], t2:[...], ...}
+let pool=[];      // 미당첨 잔여 인원
+
+function esc(s){return s.replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function getList(){
+  let list=names.value.split('\n').map(s=>s.trim()).filter(Boolean);
+  if($('dedupe').checked){
+    const seen=new Set();
+    list=list.filter(n=>{const k=n.toLowerCase();if(seen.has(k))return false;seen.add(k);return true;});
+  }
+  return list;
+}
+function updateCount(){
+  const raw=names.value.split('\n').map(s=>s.trim()).filter(Boolean);
+  const uniq=new Set(raw.map(s=>s.toLowerCase()));
+  $('total').textContent=getList().length;
+  $('dupInfo').textContent=(raw.length!==uniq.size)?`(중복 ${raw.length-uniq.size}건${$('dedupe').checked?' 제거됨':''})`:'';
+}
+names.addEventListener('input',updateCount);
+$('dedupe').addEventListener('change',updateCount);
+
+function rand(n){return crypto.getRandomValues(new Uint32Array(1))[0]%n}
+function shuffle(a){
+  const arr=[...a];
+  for(let i=arr.length-1;i>0;i--){const j=rand(i+1);[arr[i],arr[j]]=[arr[j],arr[i]];}
+  return arr;
+}
+function confettiBurst(){
+  const colors=['#00c4b3','#ffcf5c','#ff6b6b','#7aa2ff','#e8edf6'];
+  for(let i=0;i<90;i++){
+    const c=document.createElement('div');c.className='confetti';
+    const s=6+Math.random()*8;
+    c.style.cssText=`left:${Math.random()*100}vw;width:${s}px;height:${s*0.6}px;background:${colors[i%colors.length]};animation-duration:${2+Math.random()*2}s;animation-delay:${Math.random()*.4}s;border-radius:2px;`;
+    document.body.appendChild(c);setTimeout(()=>c.remove(),4500);
+  }
+}
+function roll(stage,list,duration){
+  return new Promise(res=>{
+    const start=Date.now();
+    const t=setInterval(()=>{
+      stage.querySelector('.name').textContent=list[rand(list.length)];
+      if(Date.now()-start>duration){clearInterval(t);res();}
+    },60);
+  });
+}
+
+function renderResults(){
+  const box=$('results');
+  box.innerHTML='';
+  TIERS.forEach(tier=>{
+    if(!results[tier.key]||!results[tier.key].length) return;
+    const g=document.createElement('div');
+    g.className='tier-group';
+    g.innerHTML=`<div class="tier-head"><span class="tier-badge ${tier.key}">${tier.emoji} ${tier.name} (${tier.count}명)</span><span class="tier-prize">${tier.prize}</span></div><div class="winners"></div>`;
+    const w=g.querySelector('.winners');
+    results[tier.key].forEach((name,i)=>{
+      const div=document.createElement('div');
+      div.className=`winner ${tier.key==='t1'?'t1':''}`;
+      div.innerHTML=`<span class="rank">${i+1}</span><span class="nm">${esc(name)}</span><button class="redraw" data-tier="${tier.key}" data-idx="${i}">재추첨</button>`;
+      w.appendChild(div);
+    });
+    box.appendChild(g);
+  });
+  box.querySelectorAll('.redraw').forEach(b=>b.addEventListener('click',redrawOne));
+}
+
+async function redrawOne(e){
+  const tierKey=e.target.dataset.tier;
+  const idx=parseInt(e.target.dataset.idx);
+  if(!pool.length){alert('재추첨할 잔여 인원이 없습니다.');return;}
+  const tier=TIERS.find(t=>t.key===tierKey);
+  const old=results[tierKey][idx];
+  const stage=$('stage');
+  stage.className='stage rolling';
+  stage.innerHTML=`<span class="tier-label">${tier.emoji} ${tier.name} 재추첨</span><span class="name"></span>`;
+  document.querySelectorAll('.redraw,.btn').forEach(b=>b.disabled=true);
+  await roll(stage,pool,1200);
+  const newWinner=pool[rand(pool.length)];
+  pool=pool.filter(n=>n!==newWinner);
+  // 기존 당첨자는 완전 제외 (풀에 복귀시키지 않음)
+  results[tierKey][idx]=newWinner;
+  stage.querySelector('.name').textContent=newWinner;
+  stage.className='stage';
+  renderResults();
+  document.querySelectorAll('.btn').forEach(b=>b.disabled=false);
+}
+
+async function draw(){
+  const list=getList();
+  const err=$('err');err.style.display='none';
+  if(list.length<TOTAL_WINNERS){
+    err.textContent=`참가자가 최소 ${TOTAL_WINNERS}명 필요합니다. (현재 ${list.length}명)`;
+    err.style.display='block';return;
+  }
+  const btn=$('drawBtn');btn.disabled=true;
+  $('results').innerHTML='';$('copyBtn').style.display='none';$('resetBtn').style.display='none';
+  results={};
+  const shuffled=shuffle(list);
+  let cursor=0;
+  const stage=$('stage');
+
+  for(const tier of TIERS){
+    results[tier.key]=[];
+    for(let i=0;i<tier.count;i++){
+      stage.className='stage rolling';
+      stage.innerHTML=`<span class="tier-label">${tier.emoji} ${tier.name} 추첨 중 (${i+1}/${tier.count})</span><span class="name"></span>`;
+      await roll(stage,list,tier.roll);
+      const winner=shuffled[cursor++];
+      results[tier.key].push(winner);
+      stage.querySelector('.name').textContent=winner;
+      stage.className='stage';
+      renderResults();
+      await new Promise(r=>setTimeout(r,600));
+    }
+  }
+  pool=shuffled.slice(cursor); // 미당첨 잔여 인원 (재추첨용)
+  stage.innerHTML=`<span class="name" style="color:var(--gold)">🎊 추첨 완료!</span>`;
+  confettiBurst();
+  $('copyBtn').style.display='block';
+  $('resetBtn').style.display='block';
+  btn.disabled=false;
+}
+
+$('drawBtn').addEventListener('click',draw);
+$('resetBtn').addEventListener('click',()=>{
+  results={};pool=[];
+  $('results').innerHTML='';
+  $('stage').className='stage idle';
+  $('stage').innerHTML='<span class="name">아직 추첨 전입니다</span>';
+  $('copyBtn').style.display='none';$('resetBtn').style.display='none';
+});
+$('copyBtn').addEventListener('click',async e=>{
+  let text='';
+  TIERS.forEach(t=>{
+    if(!results[t.key])return;
+    text+=`[${t.name}] ${t.prize}\n`;
+    results[t.key].forEach((n,i)=>text+=`  ${i+1}. ${n}\n`);
+    text+='\n';
+  });
+  await navigator.clipboard.writeText(text.trim());
+  e.target.textContent='복사됨 ✓';e.target.classList.add('copied');
+  setTimeout(()=>{e.target.textContent='결과 복사';e.target.classList.remove('copied');},1500);
+});
+</script>
+</body>
+</html>
